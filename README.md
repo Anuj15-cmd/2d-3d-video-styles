@@ -6,20 +6,23 @@ Reusable animation templates for short vertical (9:16) story videos in 2D and 3D
 
 | Template | What it does |
 | --- | --- |
-| `templates/2d/hud-and-captions.html` | Top HUD (location, day, episode pill, status pills) and word-by-word captions with highlighted keywords |
-| `templates/2d/phone-alert.html` | Phone screen with a draining battery, a falling percentage, and a message notification that fills in line by line |
-| `templates/2d/tactical-map.html` | Blueprint-style school map with drifting red dots and a dotted escape route that draws itself while a marker follows it |
-| `templates/2d/stat-cards.html` | Three stacked stat cards (battery, person, bell) that slide in one by one, with an optional live countdown |
+| `TEMPLATES/2D/hud-and-captions.html` | Top HUD (location, day, episode pill, status pills) and word-by-word captions with highlighted keywords |
+| `TEMPLATES/2D/phone-alert.html` | Phone screen with a draining battery, a falling percentage, and a message notification that fills in line by line |
+| `TEMPLATES/2D/tactical-map.html` | Blueprint-style school map with drifting red dots and a dotted escape route that draws itself while a marker follows it |
+| `TEMPLATES/2D/stat-cards.html` | Three stacked stat cards (battery, person, bell) that slide in one by one, with an optional live countdown |
+| `TEMPLATES/3D/hallway.html` | 3D school hallway with a slow walking camera, bright fog, and a figure standing at the end |
 
-Next up: a 3D hallway scene (Three.js).
+Next up: more 3D scenes.
 
 ## How to use
 
 1. Download or clone this repo.
-2. Open any file in `templates/2d/` in a browser.
-3. Edit the settings block near the bottom of the file (scene text, locations, numbers).
-4. Change colors and the font in the `:root` block at the top.
+2. Open any template file in a browser (Chrome or Edge).
+3. Edit the settings block in the file (scene text, locations, numbers). In the 2D files it is near the bottom, in the 3D file it is near the top of the script.
+4. For 2D files, change colors and the font in the `:root` block at the top.
 5. Record the stage at 720x1280 with any screen recorder.
+
+The 3D template loads Three.js from the internet, so it needs a connection to run.
 
 ## Make your own with Claude
 
@@ -27,7 +30,7 @@ Paste a template into Claude and ask for changes, for example: "Add a new scene 
 
 ## Contributing
 
-Ideas and improvements are welcome. Open an issue to suggest a template, or send a pull request that adds one under `templates/2d/` or `templates/3d/`. Please include only art and fonts you have the right to share.
+Ideas and improvements are welcome. Open an issue to suggest a template, or send a pull request that adds one under `TEMPLATES/2D/` or `TEMPLATES/3D/`. Please include only art and fonts you have the right to share.
 
 ## License
 
