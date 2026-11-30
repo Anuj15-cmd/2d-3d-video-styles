@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D hallway template</title>
+<style>
+  :root { --alert: #f0392f; --highlight: #ffd23a; --font: "Oswald", "Bebas Neue", Impact, "Arial Narrow", sans-serif; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: var(--font); }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .stage { position: relative; overflow: hidden; width: min(360px, 92vw); aspect-ratio: 9 / 16; background: #000; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .note { max-width: 340px; text-align: center; font-size: 14px; opacity: .7; }
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 0; background: var(--alert); color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage" aria-label="Video preview"></div>
+  <button id="replay">Replay</button>
+  <div class="note" id="note">Needs an internet connection to load Three.js.</div>
+
+  <!-- Three.js is loaded from a CDN. Pinned to one version so it never changes under you. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+  /* ---- EDIT THIS ---- */
+  const HALL = {
+    length: 60,          // how long the hallway is
+    speed: 2.2,          // camera speed (units per second)
+    stopAt: 40,          // how far the camera travels before it stops
+    fog: 0xdbe6ef,       // far-end haze color (bright = a blurry light at the end)
+    fogNear: 8, fogFar: 42,
+    wall: 0xd9d2c0, floor: 0xb7a98c, ceiling: 0xe8e8e8,
+    lockers: [0x2f5d8a, 0x3a6fa3],
+    figure: 0x2aa6a0     // shirt color of the person at the end
+  };
+
+  if (typeof THREE === "undefined") {
+    document.getElementById("note").textContent = "Three.js did not load. Check your internet connection and reload.";
+  } else {
+    const stage = document.getElementById("stage");
+    const W = () => stage.clientWidth, H = () => stage.clientHeight;
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(W(), H());
+    stage.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(HALL.fog);
+    scene.fog = new THREE.Fog(HALL.fog, HALL.fogNear, HALL.fogFar);
+    const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 100);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const lamp = new THREE.PointLight(0xffffff, 0.6, 25);
+    camera.add(lamp); scene.add(camera);
+
+    const box = (w, h, d, x, y, z, color) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+      m.position.set(x, y, z); scene.add(m); return m;
+    };
+
+    // Hallway shell: floor, ceiling and two walls
+    const L = HALL.length, mid = -L / 2;
+    box(6, .2, L, 0, 0, mid, HALL.floor);
+    box(6, .2, L, 0, 3.2, mid, HALL.ceiling);
+    box(.2, 3.2, L, -3, 1.6, mid, HALL.wall);
+    box(.2, 3.2, L,  3, 1.6, mid, HALL.wall);
+    // Lockers along both walls, light panels on the ceiling
+    for (let z = -1, i = 0; z > -L; z -= 1.1, i++) {
+      const c = HALL.lockers[i % HALL.lockers.length];
+      box(.4, 2.2, .95, -2.7, 1.2, z, c);
+      box(.4, 2.2, .95,  2.7, 1.2, z, c);
+    }
+    for (let z = -4; z > -L; z -= 6) box(1.2, .05, 1.2, 0, 3.05, z, 0xffffff);
+
+    // The person at the end of the hall
+    const fig = new THREE.Group();
+    const part = (geo, color, y) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color })); m.position.y = y; fig.add(m); };
+    part(new THREE.CylinderGeometry(.22, .26, .8, 12), 0x2b2b3a, .4);        // legs
+    part(new THREE.CylinderGeometry(.3, .26, .8, 12), HALL.figure, 1.2);     // body
+    part(new THREE.SphereGeometry(.22, 16, 12), 0xe0b08a, 1.8);              // head
+    fig.position.set(0, 0, -(L - 8)); scene.add(fig);
+
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let run = 0;
+    function play() {
+      const me = ++run, t0 = performance.now();
+      (function frame(now) {
+        if (me !== run) return;
+        const t = (now - t0) / 1000;
+        const dist = still ? HALL.stopAt : Math.min(t * HALL.speed, HALL.stopAt);
+        camera.position.set(Math.sin(t * 1.4) * .04, 1.5 + Math.sin(t * 2.6) * .03, -dist);  // small walking sway
+        camera.lookAt(0, 1.45, -L);
+        fig.rotation.z = Math.sin(t * 1.2) * .02;
+        renderer.render(scene, camera);
+        requestAnimationFrame(frame);
+      })(t0);
+    }
+    document.getElementById("replay").onclick = play;
+    play();
+  }
+</script>
+</body>
+</html>
