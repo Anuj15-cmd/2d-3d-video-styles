@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tactical map template</title>
+<style>
+  /* ---- Design tokens: keep these the same as the other templates ---- */
+  :root {
+    --bg-a: #0c2030;
+    --bg-b: #04070d;
+    --line: #2fa8d8;
+    --safe: #36d27a;
+    --alert: #f0392f;
+    --highlight: #ffd23a;
+    --text: #ffffff;
+    --font: "Oswald", "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font-family: var(--font); }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .stage { position: relative; overflow: hidden; width: min(360px, 92vw); aspect-ratio: 9 / 16;
+    background: radial-gradient(ellipse at 50% 40%, var(--bg-a), var(--bg-b) 80%); }
+  svg { width: 100%; height: 100%; display: block; font-family: var(--font); }
+
+  .room { fill: rgba(47,168,216,.06); stroke: var(--line); stroke-width: 1.6; }
+  .room.start { fill: rgba(54,210,122,.18); stroke: var(--safe); }
+  .rlabel { fill: var(--line); font-size: 15px; font-weight: 600; text-anchor: middle; opacity: .8; }
+  .zone { fill: var(--line); font-size: 13px; font-weight: 600; text-anchor: middle; letter-spacing: .08em; }
+  .exit { fill: var(--safe); font-size: 12px; font-weight: 700; text-anchor: middle; }
+  .route { fill: none; stroke: var(--highlight); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 7; }
+  .you { fill: var(--highlight); stroke: var(--alert); stroke-width: 2.5; }
+  .halo { fill: none; stroke: var(--highlight); stroke-width: 1.5; opacity: .6; }
+  .dot { fill: var(--alert); animation: drift var(--d) ease-in-out var(--dl) infinite alternate; }
+  @keyframes drift { from { transform: translate(0, 0); } to { transform: translate(var(--x), var(--y)); } }
+
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 0; background: var(--alert); color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="stage" aria-label="Video preview">
+    <svg viewBox="0 0 360 640" role="img" aria-label="School map with an escape route">
+      <defs>
+        <mask id="reveal"><path id="mask" d="" fill="none" stroke="#fff" stroke-width="10" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></mask>
+      </defs>
+      <g id="rooms"></g>
+      <g id="dots"></g>
+      <path id="route" class="route" d="" mask="url(#reveal)"/>
+      <circle id="halo" class="halo" r="11"/>
+      <circle id="you" class="you" r="6"/>
+    </svg>
+  </div>
+  <button id="replay">Replay</button>
+
+<script>
+  /* ---- EDIT THIS ---- */
+  const MAP = {
+    // x, y, width, height, label, start (true = where the hero begins)
+    rooms: [
+      [30, 170, 75, 110, "12", true], [105, 170, 75, 110, "11"],
+      [200, 170, 65, 110, "13"],      [265, 170, 65, 110, "14"],
+      [30, 320, 75, 110, "15"],       [105, 320, 75, 110, "16"],
+      [200, 320, 130, 110, "GYM"]
+    ],
+    zones: [[180, 150, "SCHOOL"], [180, 560, "PARKING LOT"]],
+    exit: [190, 482, "EXIT"],
+    route: "M67 280 L67 300 L190 300 L190 462",  // path the hero takes
+    routeMs: 3200,
+    dots: 45,
+    seed: 7
+  };
+
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e); return e;
+  };
+  const text = (cls, x, y, str, parent) => { const t = el("text", { class: cls, x, y }, parent); t.textContent = str; };
+  let seed = MAP.seed;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  function build() {
+    const rooms = document.getElementById("rooms"); rooms.innerHTML = "";
+    el("rect", { class: "room", x: 20, y: 160, width: 320, height: 285, rx: 6 }, rooms);
+    el("rect", { class: "room", x: 60, y: 490, width: 240, height: 110, rx: 6 }, rooms);
+    for (const [x, y, w, h, name, start] of MAP.rooms) {
+      el("rect", { class: "room" + (start ? " start" : ""), x, y, width: w, height: h }, rooms);
+      text("rlabel", x + w / 2, y + h / 2 + 5, name, rooms);
+    }
+    for (const [x, y, name] of MAP.zones) text("zone", x, y, name, rooms);
+    text("exit", MAP.exit[0], MAP.exit[1], MAP.exit[2], rooms);
+
+    const dots = document.getElementById("dots"); dots.innerHTML = "";
+    seed = MAP.seed;
+    for (let i = 0; i < MAP.dots; i++) {
+      const c = el("circle", { class: "dot", r: 3.2, cx: 30 + rand() * 300, cy: 175 + rand() * 255 }, dots);
+      c.style.setProperty("--x", (rand() * 16 - 8) + "px");
+      c.style.setProperty("--y", (rand() * 16 - 8) + "px");
+      c.style.setProperty("--d", (1.5 + rand() * 2) + "s");
+      c.style.setProperty("--dl", (-rand() * 3) + "s");
+    }
+    document.getElementById("route").setAttribute("d", MAP.route);
+    document.getElementById("mask").setAttribute("d", MAP.route);
+  }
+
+  let run = 0;
+  function play() {
+    const me = ++run;
+    build();
+    const route = document.getElementById("route"), mask = document.getElementById("mask");
+    const you = document.getElementById("you"), halo = document.getElementById("halo");
+    const len = route.getTotalLength(), start = performance.now();
+    (function tick(now) {
+      if (me !== run) return;
+      const t = Math.min((now - start) / MAP.routeMs, 1);
+      mask.setAttribute("stroke-dashoffset", 1 - t);
+      const p = route.getPointAtLength(len * t);
+      you.setAttribute("cx", p.x); you.setAttribute("cy", p.y);
+      halo.setAttribute("cx", p.x); halo.setAttribute("cy", p.y);
+      halo.setAttribute("r", 11 + 3 * Math.sin(now / 160));
+      requestAnimationFrame(tick);
+    })(start);
+  }
+  document.getElementById("replay").onclick = play;
+  play();
+</script>
+</body>
+</html>

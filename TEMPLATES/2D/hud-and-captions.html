@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD and captions template</title>
+<style>
+  /* ---- Design tokens: change these to restyle every episode ---- */
+  :root {
+    --bg-a: #1a1030;
+    --bg-b: #05030a;
+    --alert: #f0392f;
+    --highlight: #ffd23a;
+    --text: #ffffff;
+    --font: "Oswald", "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font-family: var(--font); }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+
+  /* 9:16 stage. Screen-record this at 720x1280 for a vertical video. */
+  .stage {
+    position: relative; overflow: hidden;
+    width: min(360px, 92vw); aspect-ratio: 9 / 16;
+    background: radial-gradient(ellipse at 50% 30%, var(--bg-a), var(--bg-b) 75%);
+    container-type: inline-size;
+  }
+
+  /* HUD (top) */
+  .hud { position: absolute; inset: 4cqw 5cqw auto; display: flex; justify-content: space-between; align-items: flex-start; }
+  .where small { display: block; font-size: 3.4cqw; font-weight: 500; letter-spacing: .04em; opacity: .85; }
+  .where strong { display: block; font-size: 7.5cqw; font-weight: 700; line-height: 1.05; }
+  .pill {
+    display: inline-block; border: .5cqw solid var(--alert); color: var(--alert);
+    border-radius: 99px; padding: .8cqw 3cqw; font-size: 3.2cqw; font-weight: 600;
+  }
+  .pill.solid { background: var(--alert); color: var(--text); }
+  .pill.warn { border-color: var(--highlight); color: var(--highlight); }
+  .status { position: absolute; inset: 20cqw auto auto 5cqw; display: flex; gap: 2cqw; flex-wrap: wrap; }
+  .status .pill { opacity: 0; transform: translateY(-1.5cqw); transition: opacity .3s, transform .3s; }
+  .status .pill.on { opacity: 1; transform: none; }
+
+  /* Captions (bottom) */
+  .captions {
+    position: absolute; inset: auto 4cqw 10cqw; text-align: center;
+    font-size: 11cqw; font-weight: 700; text-transform: uppercase; line-height: 1.05;
+    -webkit-text-stroke: 1.2cqw #000; paint-order: stroke fill;
+    text-shadow: 0 .8cqw 0 #000;
+  }
+  .captions .w { display: inline-block; margin: 0 1.2cqw; animation: pop .14s ease-out both; }
+  .captions .w.hl { color: var(--highlight); }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 0; background: var(--alert); color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .captions .w, .status .pill { animation: none; transition: none; } }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage" aria-label="Video preview">
+    <div class="hud">
+      <div class="where"><small id="day">FRIDAY</small><strong id="place">SCHOOL</strong></div>
+      <span class="pill solid" id="ep">EP 1</span>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="captions" id="captions" aria-live="polite"></div>
+  </div>
+  <button id="replay">Replay</button>
+
+<script>
+  /* ---- EDIT THIS: one object per scene ----
+     caption: words to show. Wrap highlighted words in *stars*.
+     place/day: HUD text. pills: status pills that stay on from this scene onward. */
+  const EPISODE = { label: "EP 1", wordMs: 260, scenes: [
+    { day: "FRIDAY", place: "SCHOOL",  caption: "At the *school* the bell rang" },
+    { place: "ROOM 12", caption: "In *room twelve* a phone buzzed", pills: [["PHONE 11%", "alert"]] },
+    { place: "SCHOOL",  caption: "You have *45 minutes*", pills: [["BELL 45:00", "warn"]] }
+  ]};
+
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let run = 0;
+
+  async function play() {
+    const me = ++run;
+    $("ep").textContent = EPISODE.label;
+    $("status").innerHTML = "";
+    for (const s of EPISODE.scenes) {
+      if (me !== run) return;
+      if (s.day) $("day").textContent = s.day;
+      $("place").textContent = s.place;
+      for (const [text, kind] of (s.pills || [])) {
+        const p = document.createElement("span");
+        p.className = "pill " + (kind === "warn" ? "warn" : "");
+        p.textContent = text;
+        $("status").appendChild(p);
+        requestAnimationFrame(() => p.classList.add("on"));
+      }
+      $("captions").innerHTML = "";
+      for (const raw of s.caption.split(" ")) {
+        if (me !== run) return;
+        const hl = raw.startsWith("*") || raw.endsWith("*");
+        const w = document.createElement("span");
+        w.className = "w" + (hl ? " hl" : "");
+        w.textContent = raw.replace(/\*/g, "");
+        $("captions").appendChild(w);
+        await sleep(EPISODE.wordMs);
+      }
+      await sleep(700);
+    }
+  }
+  $("replay").onclick = play;
+  play();
+</script>
+</body>
+</html>

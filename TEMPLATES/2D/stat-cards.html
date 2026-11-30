@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stat cards template</title>
+<style>
+  /* ---- Design tokens: keep these the same as the other templates ---- */
+  :root {
+    --bg-a: #2a0d14;
+    --bg-b: #05030a;
+    --alert: #f0392f;
+    --highlight: #ffd23a;
+    --pink: #e0679a;
+    --text: #ffffff;
+    --font: "Oswald", "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font-family: var(--font); }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+
+  .stage { position: relative; overflow: hidden; container-type: inline-size;
+    width: min(360px, 92vw); aspect-ratio: 9 / 16;
+    background: radial-gradient(ellipse at 50% 40%, var(--bg-a), var(--bg-b) 80%); }
+  .cards { position: absolute; inset: 24cqw 6cqw auto; display: flex; flex-direction: column; gap: 5cqw; }
+
+  .card {
+    --c: var(--alert);
+    display: flex; align-items: center; gap: 5cqw; padding: 5cqw 6cqw;
+    border: .8cqw solid var(--c); border-radius: 5cqw; background: rgba(0,0,0,.35);
+    opacity: 0; transform: translateX(-10cqw); transition: opacity .35s, transform .35s;
+  }
+  .card.on { opacity: 1; transform: none; }
+  .card svg { width: 17cqw; height: 17cqw; flex: none; fill: none; stroke: var(--c); stroke-width: 3; stroke-linejoin: round; }
+  .num { font-size: 20cqw; font-weight: 700; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+  .what { font-size: 5cqw; font-weight: 600; color: var(--highlight); letter-spacing: .03em; margin-top: 1cqw; }
+
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 0; background: var(--alert); color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+  <div class="stage" aria-label="Video preview"><div class="cards" id="cards"></div></div>
+  <button id="replay">Replay</button>
+
+<script>
+  /* ---- EDIT THIS: one object per card ----
+     icon: "battery", "person" or "bell".  color: any CSS color.
+     tick: true makes a mm:ss value count down in real time. */
+  const CARDS = [
+    { icon: "battery", value: "11%",   label: "BATTERY" },
+    { icon: "person",  value: "1",     label: "LITTLE SISTER", color: "var(--pink)" },
+    { icon: "bell",    value: "45:00", label: "UNTIL THE BELL", tick: true }
+  ];
+  const GAP_MS = 700;
+
+  const ICONS = {
+    battery: '<rect x="4" y="22" width="48" height="22" rx="4"/><path d="M56 29v8"/><rect x="8" y="26" width="8" height="14" fill="currentColor" stroke="none"/>',
+    person:  '<circle cx="32" cy="20" r="10" fill="currentColor"/><path d="M12 56c0-12 9-18 20-18s20 6 20 18z" fill="currentColor"/>',
+    bell:    '<path d="M32 8c-9 0-15 7-15 16v10l-6 8h42l-6-8V24c0-9-6-16-15-16z" fill="currentColor"/><path d="M26 52a6 6 0 0 0 12 0"/>'
+  };
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let run = 0, timer = null;
+
+  async function play() {
+    const me = ++run;
+    clearInterval(timer);
+    $("cards").innerHTML = "";
+    const made = CARDS.map(c => {
+      const d = document.createElement("div");
+      d.className = "card";
+      if (c.color) d.style.setProperty("--c", c.color);
+      d.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true" style="color:' + (c.color || "var(--alert)") + '">' +
+        ICONS[c.icon] + '</svg><div><div class="num">' + c.value + '</div><div class="what">' + c.label + '</div></div>';
+      $("cards").appendChild(d);
+      return d;
+    });
+    for (let i = 0; i < CARDS.length; i++) {
+      await sleep(GAP_MS);
+      if (me !== run) return;
+      made[i].classList.add("on");
+      if (CARDS[i].tick) startCountdown(made[i].querySelector(".num"), CARDS[i].value);
+    }
+  }
+
+  function startCountdown(node, value) {
+    let [m, s] = value.split(":").map(Number), left = m * 60 + s;
+    timer = setInterval(() => {
+      left = Math.max(left - 1, 0);
+      node.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+      if (left === 0) clearInterval(timer);
+    }, 1000);
+  }
+  $("replay").onclick = play;
+  play();
+</script>
+</body>
+</html>

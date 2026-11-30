@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone alert template</title>
+<style>
+  /* ---- Design tokens: keep these the same as hud-and-captions.html ---- */
+  :root {
+    --bg-a: #2a0d14;
+    --bg-b: #05030a;
+    --alert: #f0392f;
+    --highlight: #ffd23a;
+    --pink: #e0679a;
+    --text: #ffffff;
+    --font: "Oswald", "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font-family: var(--font); }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+
+  .stage {
+    position: relative; overflow: hidden; container-type: inline-size;
+    width: min(360px, 92vw); aspect-ratio: 9 / 16;
+    background: radial-gradient(ellipse at 50% 35%, var(--bg-a), var(--bg-b) 75%);
+  }
+  .phone {
+    position: absolute; inset: 6cqw 8cqw 0; border: .8cqw solid #3a3a46; border-bottom: 0;
+    border-radius: 9cqw 9cqw 0 0; background: #0b0b12; padding: 4cqw 5cqw; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .bar { align-self: stretch; display: flex; justify-content: space-between; font-size: 2.8cqw; opacity: .7; }
+
+  /* Battery icon: the fill width follows the percentage */
+  .battery { position: relative; width: 34cqw; height: 16cqw; margin-top: 10cqw; border: 1cqw solid #ddd; border-radius: 3cqw; padding: 1cqw; box-sizing: border-box; }
+  .battery::after { content: ""; position: absolute; right: -3.2cqw; top: 4.5cqw; width: 2cqw; height: 5cqw; background: #ddd; border-radius: 0 1cqw 1cqw 0; }
+  .fill { height: 100%; width: 100%; background: var(--alert); border-radius: 1.5cqw; transition: width 1.6s ease-out; }
+  .pct { font-size: 30cqw; font-weight: 700; line-height: 1; color: var(--alert); margin-top: 4cqw; font-variant-numeric: tabular-nums; }
+  .label { color: var(--highlight); font-size: 5cqw; font-weight: 600; letter-spacing: .04em; margin-top: 1cqw; }
+
+  /* Notification card */
+  .note {
+    align-self: stretch; margin-top: 10cqw; background: #14141d; border: .4cqw solid #2c2c3a;
+    border-radius: 5cqw; padding: 3.5cqw; transform: translateY(8cqw); opacity: 0;
+    transition: transform .4s ease-out, opacity .4s;
+  }
+  .note.on { transform: none; opacity: 1; }
+  .who { display: flex; align-items: center; gap: 2.5cqw; }
+  .avatar { width: 8cqw; height: 8cqw; border-radius: 50%; background: var(--pink); display: grid; place-items: center; font-size: 3cqw; font-weight: 700; }
+  .who b { display: block; font-size: 4cqw; }
+  .who small { opacity: .6; font-size: 2.8cqw; }
+  .msgs { margin-top: 3cqw; font-size: 4.4cqw; line-height: 1.3; min-height: 14cqw; }
+  .msgs p { margin: 0 0 1.5cqw; animation: in .25s ease-out both; }
+  @keyframes in { from { opacity: 0; transform: translateY(2cqw); } to { opacity: 1; transform: none; } }
+
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 0; background: var(--alert); color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .fill, .note, .msgs p { transition: none; animation: none; } }
+</style>
+</head>
+<body>
+  <div class="stage" aria-label="Video preview">
+    <div class="phone">
+      <div class="bar"><span id="signal">NO SERVICE</span><span id="clock"></span></div>
+      <div class="battery" aria-hidden="true"><div class="fill" id="fill"></div></div>
+      <div class="pct" id="pct">100%</div>
+      <div class="label" id="label">BATTERY LOW</div>
+      <div class="note" id="note">
+        <div class="who"><div class="avatar" id="avatar"></div><div><b id="name"></b><small>now</small></div></div>
+        <div class="msgs" id="msgs" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+  <button id="replay">Replay</button>
+
+<script>
+  /* ---- EDIT THIS ---- */
+  const PHONE = {
+    percent: 11,              // final battery level
+    signal: "NO SERVICE",
+    label: "BATTERY LOW",
+    from: "LITTLE SIS",       // sender name
+    initials: "LS",
+    messages: ["Where are you?", "Please come get me"],
+    messageMs: 1100
+  };
+
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let run = 0;
+
+  async function play() {
+    const me = ++run;
+    $("signal").textContent = PHONE.signal;
+    $("label").textContent = PHONE.label;
+    $("name").textContent = PHONE.from;
+    $("avatar").textContent = PHONE.initials;
+    $("msgs").innerHTML = "";
+    $("note").classList.remove("on");
+    $("fill").style.transition = "none";
+    $("fill").style.width = "100%";
+    $("pct").textContent = "100%";
+    await sleep(60);
+    $("fill").style.transition = "";
+    $("fill").style.width = PHONE.percent + "%";
+
+    // count the number down while the bar drains
+    const start = performance.now(), dur = 1600;
+    await new Promise(done => {
+      (function tick(now) {
+        if (me !== run) return done();
+        const t = Math.min((now - start) / dur, 1);
+        $("pct").textContent = Math.round(100 - (100 - PHONE.percent) * t) + "%";
+        t < 1 ? requestAnimationFrame(tick) : done();
+      })(start);
+    });
+    if (me !== run) return;
+    await sleep(500);
+    $("note").classList.add("on");
+    for (const m of PHONE.messages) {
+      await sleep(PHONE.messageMs);
+      if (me !== run) return;
+      const p = document.createElement("p");
+      p.textContent = m;
+      $("msgs").appendChild(p);
+    }
+  }
+  $("replay").onclick = play;
+  play();
+</script>
+</body>
+</html>
